@@ -1,0 +1,28 @@
+name: BugLens
+on: [push, pull_request]
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm ci && npm run build
+      - name: Run BugLens (terminal)
+        run: node dist/cli/index.js scan . --format terminal
+      - name: Run BugLens (SARIF for Code Scanning)
+        run: node dist/cli/index.js scan . --format sarif --output results.sarif
+        continue-on-error: true
+      - name: Upload SARIF
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: results.sarif
+        continue-on-error: true
+      - name: Check for blocking findings
+        run: |
+          if node dist/cli/index.js scan . --severity high --quiet; then
+            echo "No blocking findings"
+          else
+            echo "::warning::Blocking findings found (critical/high)"
+            exit 0
+          fi

@@ -1,0 +1,33 @@
+project:
+  name: buglens-example
+
+scan:
+  exclude:
+    - node_modules
+    - dist
+    - build
+    - .git
+    - coverage
+    - vendor
+  include: []
+
+severity:
+  minimum: low
+
+ai:
+  enabled: false
+  provider: anthropic
+  model: z-ai/glm-5.3-free
+  baseUrl: https://api.tokenrouter.com
+  temperature: 0
+
+rules:
+  security: true
+  bugs: true
+  performance: true
+  architecture: true
+  quality: true
+
+fixes:
+  enabled: false
+  require_confirmation: true

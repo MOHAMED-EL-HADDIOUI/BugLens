@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+**/.buglens/
+*.log
+.DS_Store
+.env
+.env.*
+*.pem
+*.key
+*.secret
+.scratch/
+datapilot-report.*
+buglens-report.*
+results.sarif
