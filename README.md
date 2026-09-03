@@ -1,276 +1,171 @@
-# BugLens — AI-Powered Source Code Scanner
+<p align="center">
+  <img src="assets/logo.svg" width="160" alt="BugLens logo" />
+</p>
+
+<h1 align="center">BugLens</h1>
+
+<p align="center">
+  <strong>AI-powered code intelligence for modern codebases</strong><br/>
+  <code>Detect → Verify → Fix → Validate</code>
+</p>
+
+<p align="center">
+  <a href="https://github.com/MOHAMED-EL-HADDIOUI/BugLens/actions"><img src="https://img.shields.io/github/actions/workflow/status/MOHAMED-EL-HADDIOUI/BugLens/buglens.yml?label=BugLens&style=flat-square&color=6C5CE7" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/tests-94%20passed-00B894?style=flat-square" alt="tests" />
+  <img src="https://img.shields.io/badge/node-%3E%3D18-0984E3?style=flat-square" alt="node" />
+  <img src="https://img.shields.io/badge/license-MIT-636E72?style=flat-square" alt="license" />
+  <img src="https://img.shields.io/badge/languages-11-00CEC9?style=flat-square" alt="languages" />
+</p>
+
+<p align="center">
+  Static analysis <b>·</b> Security scanning <b>·</b> Semantic taint analysis <b>·</b> AI verification <b>·</b> Safe auto-fixes
+</p>
+
+---
 
 **BugLens** scans an entire codebase for bugs, security vulnerabilities, code smells, architectural problems, reliability issues, performance risks, and maintainability debt — then explains each finding with evidence and proposes safe fixes.
 
-> High confidence, low false positives. Every finding is grounded in AST + heuristics and (opt-in) AI verification that answers *Is this actually a problem?* before reporting.
+> 🎯 High confidence, low false positives. Every finding is grounded in AST + heuristics + semantic data-flow and (opt-in) AI verification that answers *“Is this actually a problem?”* before reporting.
 
 ---
 
-## Why BugLens
+## ✨ Why BugLens
 
-- Single tool for static analyzer + linter + security scanner + code reviewer + architecture reviewer
-- Understands surrounding code, data flow, call relationships, tests, and project structure
-- Severity × confidence (a low-confidence "critical" is not shown as confirmed)
-- Finding correlation across independent detectors (combined evidence, provenance kept)
-- Privacy-first: no AI by default, secret redaction, local Ollama support
-- Clean modular architecture — CLI is a thin wrapper over reusable core engine (`src/core/`)
-- Scales to large repos: concurrent scanning (workers), file hashing cache, git-aware scanning
+| | |
+|---|---|
+| 🔍 | **All-in-one** — static analyzer, linter, security scanner, code reviewer, and architecture reviewer in a single CLI |
+| 🧠 | **Semantic engine** — tracks `SOURCE → variable → function → service → SINK` across files, not just pattern matching |
+| ✅ | **Verified findings** — severity × confidence scoring, finding correlation, AI verdicts (`confirmed / likely / uncertain / false_positive`) |
+| 🔒 | **Privacy-first** — no AI by default, secret redaction, local Ollama support |
+| 🩹 | **Safe fixes** — unified diffs, syntax validation, test runs, re-scan regression gate, `--yes` required to apply |
+| ⚡ | **Fast & scalable** — concurrent workers, file-hash cache, git-aware scanning, incremental semantic graph |
 
 ---
 
-## Installation
+## 🌍 Supported languages
 
-Requires Node.js ≥ 18.
+| Language | Extensions | Engine |
+|----------|------------|--------|
+| JavaScript | `.js .mjs .cjs .jsx` | tree-sitter WASM |
+| TypeScript / TSX | `.ts .mts .cts .tsx` | tree-sitter WASM |
+| Python | `.py .pyw` | tree-sitter WASM |
+| Java · Go · Rust | `.java` `.go` `.rs` | tree-sitter WASM + generic rules |
+| C · C++ · C# | `.c .h` `.cpp` `.cs` | tree-sitter WASM + generic rules |
+| PHP · Kotlin · Swift | `.php` `.kt` `.swift` | tree-sitter WASM + generic rules |
+
+Auto-detected via `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `pom.xml`, `composer.json`, `Package.swift`…
+
+---
+
+## 🚀 Quick start
 
 ```bash
-git clone <repo> && cd BugLens
+git clone https://github.com/MOHAMED-EL-HADDIOUI/BugLens.git && cd BugLens
 npm install
 npm run build
 npm link          # exposes `buglens` globally
-# or without link:
-node dist/cli/index.js scan .
+
+buglens scan .            # analyze current project
+buglens scan . --deep     # deep + semantic analysis
+buglens scan . --ai       # with AI verification (opt-in)
 ```
 
-From npm (once published):
+---
+
+## 🖥️ CLI commands
+
+```
+buglens scan [path] [--severity low] [--language python] [--format terminal|json|sarif|html|markdown]
+                     [--changed|--staged|--diff HEAD~1] [--semantic|--no-semantic]
+                     [--ai|--no-ai] [--fix] [--workers 8] [--quiet] [--verbose]
+buglens flow <file>:<line>      # data-flow path: SOURCE → … → SINK
+buglens graph [--calls]         # call graph & semantic architecture
+buglens fix [path] --dry-run    # preview safe patches (use --yes to apply)
+buglens explain <file>:<line>   # what / where / why / evidence / fix
+buglens baseline create|show    # regression baselines (fingerprints only)
+buglens scan . --fail-on-new    # CI gate: fail only on NEW high/critical
+buglens findings | history | compare | report | init | config | doctor | version
+buglens s .    # aliases: s=scan · f=fix · d=doctor
+```
+
+Exit codes for CI: `0` clean · `1` blocking findings · `2` error.
+
+---
+
+## 🧠 Semantic analysis (V2)
+
+Repository-aware taint tracking — `req.query.id → userId → findUser() → UserRepository → db.query()`:
 
 ```bash
-npm i -g buglens
-buglens --version
-buglens scan . --deep --format=terminal
+buglens scan . --semantic
+buglens flow src/users/repository.ts:42
+buglens graph --calls
 ```
+
+Sources (web input, env, files, network) → propagation → sanitizers (parameterized queries, DOMPurify, allowlists) → sinks (SQL, shell, HTML, path, SSRF, eval, logging). Confidence is transparent (`+0.20 source … +0.10 AI`, clamped `0→1`). See [`docs/SEMANTIC_ANALYSIS.md`](docs/SEMANTIC_ANALYSIS.md).
 
 ---
 
-## Quick start
-
-```bash
-buglens init              # create .buglens.yml
-buglens scan .            # terminal report with health score & architecture
-buglens scan ./src --format json --output report.json
-buglens scan ./src --format html --output report.html
-buglens scan ./src --format sarif --output results.sarif # GitHub Code Scanning
-buglens scan --language python .
-buglens scan --changed    # only git changed files
-buglens scan --staged     # only git staged files
-buglens scan --diff HEAD~1
-buglens scan . --ai --no-cache  # AI verification (opt-in)
-buglens explain src/auth.ts:42
-buglens explain src/auth.ts:42 --ai  # enriched with AI
-buglens fix . --dry-run   # preview patches
-buglens fix . --yes       # apply after confirmation
-```
-
----
-
-## CLI — full
-
-```
-buglens scan [path] [--language lang] [--severity level] [--format terminal|json|sarif|html|markdown]
-              [--output file] [--exclude globs] [--include globs] [--config .buglens.yml]
-              [--quiet] [--verbose] [--deep] [--ai|--no-ai] [--fix] [--changed|--staged|--diff ref]
-              [--workers 8] [--no-cache] [--clear-cache]
-
-buglens fix [path] [--yes] [--dry-run] [--ai|--no-ai]
-buglens explain <file>:<line> [--ai]
-buglens report [path] [--format terminal|json|sarif|html|markdown] [--output file]
-buglens init [path]
-buglens config [path]
-buglens version
-```
-
-Exit codes for CI: `0` clean, `1` blocking (critical/high), `2` error.
-
----
-
-## Supported languages — all 11 from vision
-
-| Language | Status | Extensions | Parser |
-|----------|--------|------------|--------|
-| JavaScript | ✅ | `.js,.mjs,.cjs,.jsx` | tree-sitter-javascript WASM |
-| TypeScript / TSX | ✅ | `.ts,.mts,.cts,.tsx` | tree-sitter-typescript/tsx WASM |
-| Python | ✅ | `.py,.pyw` | tree-sitter-python WASM |
-| Java | ✅ | `.java` | tree-sitter-java WASM (generic rules) |
-| Go | ✅ | `.go` | tree-sitter-go WASM |
-| Rust | ✅ | `.rs` | tree-sitter-rust WASM |
-| C | ✅ | `.c,.h` | tree-sitter-c WASM |
-| C++ | ✅ | `.cpp,.cc,.cxx,.hpp` | tree-sitter-cpp WASM |
-| C# | ✅ | `.cs` | tree-sitter-c_sharp WASM |
-| PHP | ✅ | `.php` | tree-sitter-php WASM |
-| Kotlin | ✅ | `.kt,.kts` | tree-sitter-kotlin WASM |
-| Swift | ✅ | `.swift` | tree-sitter-swift WASM |
-
-Detection via `src/core/scanner/language.ts` + `src/core/parser/index.ts` (WASM map) + `src/core/scanner/discovery.ts` globs. Adding a language = add WASM entry + rules in `src/core/rules/<lang>/` + register.
-
-Project markers detected: `package.json`, `pyproject.toml`, `requirements.txt`, `pom.xml`, `build.gradle`, `go.mod`, `Cargo.toml`, `composer.json`, `*.csproj`, `Package.swift`.
-
----
-
-## Detection categories
-
-- **Security (OWASP):** SEC-001 hardcoded secrets, SEC-002 SQLi (template/concat/format), SEC-003 XSS (innerHTML), SEC-004 command injection, SEC-005 eval/Function, SEC-006 insecure random, SEC-007 path traversal — plus generic SEC-GEN-* for Java/Go/etc.
-- **Bugs:** BUG-001 empty catch, BUG-002 floating promise, BUG-003 unreachable code, BUG-004 loose `==`, BUG-005 infinite loop, BUG-PY-* for Python.
-- **Quality:** QLT-001 too many params (>5), large function (>80 lines), deep nesting (>4).
-- **Performance:** PERF-001 N+1 query (query in loop), PERF-002 unbounded collection, PERF-003 sync I/O blocking.
-- **Architecture:** circular dependencies, layer violations (controller→DB, domain→infra), hotspots — via `src/architecture/graph.ts` (health 0-100).
-
-Each finding `src/core/findings/types.ts`:
-
-```json
-{
-  "id": "SEC-002", "category": "security", "severity": "high", "confidence": 0.88,
-  "title": "Potential SQL injection", "file": "src/users/repository.ts", "line": 42,
-  "code": "const query = `SELECT * FROM users WHERE id = ${id}`;",
-  "description": "SQL built via template interpolation", "root_cause": "...", "impact": "...",
-  "evidence": ["SQL keyword + ${}"], "recommendation": "Use ? placeholders",
-  "references": ["https://owasp.org/..."], "detectors": ["SEC-002"], "language": "javascript"
-}
-```
-
-Confidence separate from severity; low-confidence critical is not shown as confirmed.
-
----
-
-## Configuration
-
-`buglens init` creates `.buglens.yml` (`src/core/config/loader.ts` via js-yaml+zod):
+## 🤖 AI providers
 
 ```yaml
-project: { name: my-project }
-scan: { exclude: [node_modules,dist,build,.git,coverage], include: [] }
-severity: { minimum: low }
 ai:
-  enabled: false
-  provider: openai  # openai|anthropic|gemini|deepseek|ollama|openai-compatible
-  model: gpt-4o-mini
-  temperature: 0
-  # baseUrl: http://localhost:11434/v1
-rules: { security: true, bugs: true, performance: true, architecture: true, quality: true }
-fixes: { enabled: false, require_confirmation: true }
+  enabled: false            # off by default — enable with --ai
+  provider: anthropic       # openai | anthropic | gemini | deepseek | ollama | openai-compatible
+  model: z-ai/glm-5.3-free
 ```
 
-Env vars override secrets: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `OLLAMA_HOST`.
+Local models via Ollama / OpenAI-compatible endpoints. Secrets are redacted before any prompt. See [`docs/AI.md`](docs/AI.md).
 
 ---
 
-## Privacy
+## 🛡️ Detection categories
 
-- `ai.enabled: false` by default — no source sent externally. Must enable via `ai.enabled: true` or `--ai`.
-- When enabled, redaction in `src/ai/context/redactor.ts` blocks `.env`, `*.pem`, JWT, AWS keys etc before prompts; shows `Secrets redacted: 2`.
-- Local support: `provider: ollama` or `openai-compatible` (e.g., `http://localhost:1234/v1`).
+- **Security (OWASP)** — hardcoded secrets, SQL/command injection, XSS, path traversal, SSRF, eval, weak crypto, secret leaks (`SEC-*`)
+- **Bugs** — empty catch, floating promises, unreachable code, loose `==`, infinite loops (`BUG-*`)
+- **Quality** — too many params, large functions, deep nesting (`QLT-*`)
+- **Performance** — N+1 queries, unbounded collections, blocking I/O (`PERF-*`)
+- **Architecture** — circular dependencies, layer violations, hotspots
 
-Per scan when AI on:
-
-```
-AI Analysis: ON  Provider: openai  Files sent: 14
-```
-
-`--no-ai` disables even if config enabled.
+Each finding carries `severity × confidence`, evidence, and detector provenance — see [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ---
 
-## Performance & Scale
-
-- Concurrent scanning: `--workers 8` (default) via `src/core/scanner/scan.ts` queue.
-- Incremental: file SHA256 cache in `.buglens/cache/cache.json` (`src/core/cache/index.ts`), `cacheHit` shown, `--no-cache` / `--clear-cache`.
-- Git-aware: `--changed` (unstaged+staged+untracked), `--staged` (`--cached`), `--diff HEAD~1` via `src/git/changed.ts`.
-- AST reuse, ignore rules, configurable.
-
----
-
-## Reports
-
-- **Terminal** (chalk, health, architecture summary): default
-- **JSON** (`--format json`) `src/reports/json.ts`
-- **SARIF** (`--format sarif`) for GitHub Code Scanning `src/reports/sarif.ts`
-- **HTML** (`--format html`) self-contained file with health, architecture, findings `src/reports/html.ts`
-- **Markdown** (`--format markdown`) `src/reports/markdown.ts`
-- `--output file` writes any format.
-
-Example `buglens scan . --deep --format=terminal` shows:
-
-```
-Health Score: 82/100  Security 92 · Reliability 81 · ...
-Architecture: 78/100 — 12 modules, 0 circular
-```
-
----
-
-## AI Reasoning (`src/ai/`)
-
-Providers in `src/ai/providers/` — `openai`, `anthropic`, `gemini`, `deepseek`, `ollama`, `openai-compatible` via `createProvider` with timeout 4s, `nvapi-` keys rejected for openai.
-
-Context engine `src/ai/context/builder.ts` selects only relevant code (20 lines surrounding, imports, redacted).
-
-Prompts `src/ai/prompts/index.ts` for `verification`, `bugDetection`, `security`, `architecture`, `performance`, `fixGeneration`, `explanation` — strict JSON validated.
-
-Verification: each finding ask — *Is this actually a problem? Root cause? Evidence? Impact? Confidence? Exploitable? Safest fix? Regression risk?* — verdict `confirmed|likely|uncertain|false_positive` (false positives removed).
-
-Explain: `buglens explain <file>:<line> --ai` adds LLM explanation.
-
----
-
-## Fixes (`src/fixes/`)
-
-`buglens fix . --dry-run` → heuristic patches (SQL → `?`, hardcoded → `process.env`, XSS → `textContent`, eval → `JSON.parse`, empty catch → `console.error`) plus AI-generated when `--ai` and provider configured.
-
-Pipeline: patch (unified diff) → show → explain → validate syntax (tree-sitter hasError) → re-scan gate (reject if new high) → require `--yes` to apply. Prefers minimal diffs, `--no-ai` for offline.
-
-Example:
-
-```diff
-- const query = `SELECT * FROM users WHERE id = ${id}`;
-+ const query = `SELECT * FROM users WHERE id = ?` /* BugLens: ${id} → ? */;
-```
-
----
-
-## CI Integration
-
-`.github/workflows/buglens.yml` provided:
-
-```yaml
-- run: npm ci && npm run build
-- run: node dist/cli/index.js scan . --format sarif --output results.sarif
-- uses: github/codeql-action/upload-sarif@v3
-  with: { sarif_file: results.sarif }
-```
-
-Exit-code gating: `buglens scan . --severity high --quiet` → 1 if blocking.
-
----
-
-## Testing
+## 📊 Reports & CI
 
 ```bash
-npm test          # 35 tests (10 files)
-npm run build
-node dist/cli/index.js scan tests/fixtures --format json | jq
+buglens scan . --format sarif --output results.sarif   # GitHub Code Scanning
+buglens scan . --format html --output report.html
 ```
 
-Fixtures under `tests/fixtures/`: `vulnerable-js`, `vulnerable-py`, `vulnerable-java`, `vulnerable-go`, `vulnerable-rs`, `vulnerable-php`, `vulnerable-c`, `vulnerable-cpp`, `vulnerable-cs`, `vulnerable-kt`, `vulnerable-swift`, `clean-js`.
-
-Measures: precision (clean 0 FP), recall (vulnerable detection), false-positive rate, scan duration (0.03s per file).
-
----
-
-## Roadmap
-
-- [x] Phase 1 — CLI, discovery, JS/TS/Python, AST rules, terminal/JSON/SARIF
-- [x] Phase 2 — finding schema, JSON/SARIF, git changed-file scanning, config, caching, workers
-- [x] Phase 3 — AI provider abstraction, contextual analysis, verification, explain enrichment, secret redaction
-- [x] Phase 4 — AI fixes, test-aware fixing, HTML report, architecture graph
-- [x] Phase 5 — additional languages (11 total), CI integrations, advanced data-flow stubs, local AI (Ollama)
-
-See `Product vision.md` (30 sections) and `ARCHITECTURE.md` for deep dive.
-
----
-
-## Contributing
+Ready-made workflow: [`.github/workflows/buglens.yml`](.github/workflows/buglens.yml). Combine with baselines for new-findings-only gates:
 
 ```bash
-npm install && npm run build && npm test
+buglens baseline create
+buglens scan . --fail-on-new
 ```
 
-Keep core independent of CLI, add rule → add fixture + test, maintain high confidence.
+---
 
-License MIT — `SECURITY.md` for reporting.
+## 🔒 Privacy
+
+- `ai.enabled: false` by default — nothing leaves your machine unless you pass `--ai`
+- Secret redaction + `.env`/`*.pem` blocking before AI prompts
+- Baselines and history store **fingerprints and metadata only** — never source code
+
+---
+
+## 🧪 Development
+
+```bash
+npm install && npm run build && npm test   # 94 tests, 13 files
+node dist/cli/index.js scan "D:\Projects\My Projects\DataPilot AI"
+```
+
+Keep the core (`src/core/`) independent of the CLI, add a rule → add a fixture + test, precision over recall. See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`Product vision.md`](Product%20vision.md).
+
+---
+
+## 📄 License
+
+MIT — see [`LICENSE`](LICENSE). Report vulnerabilities privately, see [`SECURITY.md`](SECURITY.md).
